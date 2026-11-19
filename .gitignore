@@ -1,0 +1,4 @@
+.lcr-baseline.json
+.lcr-shadow/
+__pycache__/
+*.pyc

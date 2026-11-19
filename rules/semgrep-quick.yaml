@@ -1,0 +1,131 @@
+# LCR 内置 semgrep 快速规则集（离线）
+# 用法：lcr.py review --semgrep-config rules/semgrep-quick.yaml
+# 设计原则：高置信度、低误报；与 lcr 内置规则互补（多行/跨语法形态）
+rules:
+  - id: lcr-eval-call
+    languages: [python]
+    message: eval() 动态执行，输入可控时导致任意代码执行
+    severity: ERROR
+    patterns:
+      - pattern: eval(...)
+  - id: lcr-exec-call
+    languages: [python]
+    message: exec() 动态执行代码
+    severity: WARNING
+    pattern: exec(...)
+  - id: lcr-pickle-loads
+    languages: [python]
+    message: pickle.loads 反序列化不可信数据可导致代码执行
+    severity: WARNING
+    pattern: pickle.loads(...)
+  - id: lcr-yaml-unsafe-load
+    languages: [python]
+    message: yaml.load 未指定 SafeLoader
+    severity: WARNING
+    pattern: yaml.load(...)
+  - id: lcr-shell-true
+    languages: [python]
+    message: subprocess shell=True 存在命令注入风险
+    severity: WARNING
+    pattern: subprocess.run(..., shell=True, ...)
+  - id: lcr-requests-verify-off
+    languages: [python]
+    message: 关闭 TLS 证书校验
+    severity: ERROR
+    pattern: requests...get(..., verify=False, ...)
+  - id: lcr-requests-verify-off-2
+    languages: [python]
+    message: 关闭 TLS 证书校验
+    severity: ERROR
+    pattern: requests...post(..., verify=False, ...)
+  - id: lcr-js-eval
+    languages: [javascript]
+    message: eval 动态执行
+    severity: ERROR
+    pattern: eval(...)
+  - id: lcr-js-innerhtml
+    languages: [javascript]
+    message: innerHTML 赋值可能引入 XSS
+    severity: WARNING
+    pattern: $EL.innerHTML = $X
+  - id: lcr-go-insecure-skip-verify
+    languages: [go]
+    message: InsecureSkipVerify 关闭证书校验
+    severity: ERROR
+    pattern: "InsecureSkipVerify: true"
+  - id: lcr-go-template-html
+    languages: [go]
+    message: template.HTML 可能引入 XSS
+    severity: WARNING
+    pattern: template.HTML(...)
+  - id: lcr-java-runtime-exec
+    languages: [java]
+    message: Runtime.exec 执行系统命令
+    severity: WARNING
+    pattern: Runtime.getRuntime().exec(...)
+  - id: lcr-rust-unsafe
+    languages: [rust]
+    message: 新增 unsafe 块，绕过 Rust 安全保证
+    severity: WARNING
+    pattern: unsafe { ... }
+  - id: lcr-rust-command-concat
+    languages: [rust]
+    message: Command::new 参数使用 format!/拼接构造
+    severity: WARNING
+    pattern: Command::new($CMD, ...)
+  - id: lcr-c-strcpy
+    languages: [c, cpp]
+    message: strcpy/strcat 无边界检查，缓冲区溢出风险
+    severity: WARNING
+    pattern-either:
+      - pattern: strcpy($DST, $SRC)
+      - pattern: strcat($DST, $SRC)
+  - id: lcr-c-gets
+    languages: [c]
+    message: gets() 无法限制读取长度，必然溢出（C11 已移除）
+    severity: ERROR
+    pattern: gets(...)
+  - id: lcr-c-system
+    languages: [c, cpp]
+    message: system() 经 shell 执行，输入拼接存在注入风险
+    severity: WARNING
+    pattern: system(...)
+  - id: lcr-php-eval
+    languages: [php]
+    message: PHP eval() 执行动态代码
+    severity: ERROR
+    pattern: eval(...)
+  - id: lcr-php-shell-exec
+    languages: [php]
+    message: shell_exec/system 命令执行
+    severity: WARNING
+    pattern-either:
+      - pattern: shell_exec(...)
+      - pattern: system(...)
+  - id: lcr-cs-md5
+    languages: [csharp]
+    message: MD5/SHA1 弱哈希
+    severity: WARNING
+    pattern-either:
+      - pattern: MD5.Create()
+      - pattern: SHA1.Create()
+  - id: lcr-cs-process-start-concat
+    languages: [csharp]
+    message: Process.Start 参数拼接
+    severity: WARNING
+    pattern: Process.Start($CMD + $ARGS, ...)
+  - id: lcr-ruby-eval
+    languages: [ruby]
+    message: Ruby eval 执行动态代码
+    severity: ERROR
+    pattern: eval(...)
+  - id: lcr-ruby-system-interp
+    languages: [ruby]
+    message: system 命令插值注入
+    severity: WARNING
+    pattern: system(...)
+  - id: lcr-kt-runtime-exec
+    languages: [kotlin]
+    message: Runtime.exec 执行系统命令
+    severity: WARNING
+    pattern: Runtime.getRuntime().exec(...)

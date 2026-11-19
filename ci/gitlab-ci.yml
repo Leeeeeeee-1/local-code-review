@@ -1,0 +1,32 @@
+# LCR GitLab CI 模板
+# 用法：把 lcr/lcr.py 放入仓库 tools/lcr.py；在 CI/CD 变量里配置 GITLAB_TOKEN
+#      （Project Access Token，scope: api），然后 include 本文件。
+# 说明：回写目标为自托管 GitLab（$CI_SERVER_URL），属于内网通道，不违反“代码不出网”。
+lcr_review:
+  stage: test
+  image: python:3.12-alpine
+  variables:
+    GIT_DEPTH: "0"          # 需要 diff 基点
+    LCR_FAIL_ON: "P0"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  script:
+    - python3 tools/lcr.py review
+        --from "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" --to HEAD
+        --format json --out lcr-report.json --no-color || true
+    - python3 tools/lcr.py publish gitlab
+        --project-id "$CI_PROJECT_ID" --mr "$CI_MERGE_REQUEST_IID"
+        --host "$CI_SERVER_URL" --report lcr-report.json
+    - python3 - <<'EOF'
+import json, os, sys
+rep = json.load(open("lcr-report.json"))
+order = ["P0", "P1", "P2", "P3"]
+thr = order.index(os.environ.get("LCR_FAIL_ON", "P0"))
+bad = [f for f in rep["findings"] if order.index(f["severity"]) <= thr]
+print(f"verdict={rep['summary']['verdict']} findings={len(rep['findings'])} blocking={len(bad)}")
+sys.exit(1 if bad else 0)
+EOF
+  artifacts:
+    when: always
+    paths: [lcr-report.json]
+    expire_in: 7 days

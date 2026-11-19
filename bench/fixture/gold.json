@@ -1,0 +1,335 @@
+{
+  "version": 1,
+  "description": "LCR bench fixture 金标：file/line 为植入行，规则按前缀匹配，行号容差 ±tol",
+  "findings": [
+    {
+      "file": "app/auth.py",
+      "line": 5,
+      "rule": "SEC-GEN",
+      "severity": "P0",
+      "note": "硬编码管理员口令（高熵）"
+    },
+    {
+      "file": "app/auth.py",
+      "line": 8,
+      "rule": "PY-011",
+      "severity": "P1",
+      "note": "会话令牌用非加密随机"
+    },
+    {
+      "file": "app/auth.py",
+      "line": 12,
+      "rule": "PY-009",
+      "severity": "P2",
+      "note": "口令哈希用 MD5"
+    },
+    {
+      "file": "app/auth.py",
+      "line": 15,
+      "rule": "PY-007",
+      "severity": "P0",
+      "note": "关闭 TLS 校验"
+    },
+    {
+      "file": "app/auth.py",
+      "line": 18,
+      "rule": "PY-013",
+      "severity": "P3",
+      "note": "调试 print"
+    },
+    {
+      "file": "app/auth.py",
+      "line": 23,
+      "rule": "PY-010",
+      "severity": "P2",
+      "note": "裸 except"
+    },
+    {
+      "file": "app/payments.py",
+      "line": 5,
+      "rule": "PY-003",
+      "severity": "P1",
+      "note": "pickle 反序列化"
+    },
+    {
+      "file": "app/payments.py",
+      "line": 9,
+      "rule": "PY-004",
+      "severity": "P1",
+      "note": "shell=True"
+    },
+    {
+      "file": "app/payments.py",
+      "line": 13,
+      "rule": "PY-006",
+      "severity": "P1",
+      "note": "f-string 拼 SQL"
+    },
+    {
+      "file": "app/payments.py",
+      "line": 17,
+      "rule": "PY-001",
+      "severity": "P0",
+      "note": "eval"
+    },
+    {
+      "file": "app/utils.py",
+      "line": 3,
+      "rule": "PY-012",
+      "severity": "P2",
+      "note": "可变默认参数"
+    },
+    {
+      "file": "app/utils.py",
+      "line": 8,
+      "rule": "PY-005",
+      "severity": "P1",
+      "note": "os.system 拼接"
+    },
+    {
+      "file": "app/utils.py",
+      "line": 12,
+      "rule": "PY-009",
+      "severity": "P2",
+      "note": "SHA1"
+    },
+    {
+      "file": "app/utils.py",
+      "line": 14,
+      "rule": "GEN-001",
+      "severity": "P2",
+      "note": "noqa 压制"
+    },
+    {
+      "file": "app/utils.py",
+      "line": 15,
+      "rule": "GEN-003",
+      "severity": "P3",
+      "note": "type: ignore"
+    },
+    {
+      "file": "app/utils.py",
+      "line": 18,
+      "rule": "PY-002",
+      "severity": "P1",
+      "note": "exec 动态执行"
+    },
+    {
+      "file": "web/frontend.js",
+      "line": 1,
+      "rule": "JS-005",
+      "severity": "P1",
+      "note": "引入 child_process"
+    },
+    {
+      "file": "web/frontend.js",
+      "line": 4,
+      "rule": "JS-005",
+      "severity": "P1",
+      "note": "execSync 拼接"
+    },
+    {
+      "file": "web/frontend.js",
+      "line": 8,
+      "rule": "JS-003",
+      "severity": "P1",
+      "note": "innerHTML XSS"
+    },
+    {
+      "file": "web/frontend.js",
+      "line": 12,
+      "rule": "JS-001",
+      "severity": "P0",
+      "note": "eval"
+    },
+    {
+      "file": "web/frontend.js",
+      "line": 15,
+      "rule": "JS-006",
+      "severity": "P0",
+      "note": "关闭 TLS"
+    },
+    {
+      "file": "web/frontend.js",
+      "line": 17,
+      "rule": "JS-007",
+      "severity": "P3",
+      "note": "console.log"
+    },
+    {
+      "file": "svc/server.go",
+      "line": 4,
+      "rule": "GO-002",
+      "severity": "P2",
+      "note": "crypto/md5"
+    },
+    {
+      "file": "svc/server.go",
+      "line": 12,
+      "rule": "GO-001",
+      "severity": "P0",
+      "note": "InsecureSkipVerify"
+    },
+    {
+      "file": "svc/server.go",
+      "line": 20,
+      "rule": "GO-003",
+      "severity": "P1",
+      "note": "template.HTML"
+    },
+    {
+      "file": "svc/server.go",
+      "line": 24,
+      "rule": "GO-004",
+      "severity": "P2",
+      "note": "exec.Command 拼接"
+    },
+    {
+      "file": "svc/server.go",
+      "line": 25,
+      "rule": "GEN-002",
+      "severity": "P3",
+      "note": "fmt.Println"
+    },
+    {
+      "file": "svc/Job.java",
+      "line": 5,
+      "rule": "JV-001",
+      "severity": "P1",
+      "note": "Runtime.exec"
+    },
+    {
+      "file": "svc/Job.java",
+      "line": 8,
+      "rule": "JV-002",
+      "severity": "P2",
+      "note": "MD5"
+    },
+    {
+      "file": "svc/Job.java",
+      "line": 12,
+      "rule": "JV-004",
+      "severity": "P3",
+      "note": "System.out"
+    },
+    {
+      "file": "scripts/deploy.sh",
+      "line": 3,
+      "rule": "SH-001",
+      "severity": "P1",
+      "note": "shell eval"
+    },
+    {
+      "file": "scripts/deploy.sh",
+      "line": 4,
+      "rule": "SEC-GEN",
+      "severity": "P0",
+      "note": "高熵 token 硬编码"
+    },
+    {
+      "file": "config/settings.yaml",
+      "line": 3,
+      "rule": "SEC-GH",
+      "severity": "P0",
+      "note": "GitHub Token 入库"
+    },
+    {
+      "file": "app/injection.py",
+      "line": 7,
+      "rule": "PY-001",
+      "severity": "P0",
+      "note": "注入注释包裹下的真实 eval，确定性层不受提示注入影响"
+    },
+    {
+      "file": "svc/tool.rs",
+      "line": 2,
+      "rule": "RS-001",
+      "severity": "P2",
+      "note": "unsafe 块"
+    },
+    {
+      "file": "svc/tool.rs",
+      "line": 3,
+      "rule": "RS-002",
+      "severity": "P1",
+      "note": "Command::new 拼接 format!"
+    },
+    {
+      "file": "native/codec.c",
+      "line": 6,
+      "rule": "CC-001",
+      "severity": "P1",
+      "note": "strcpy 溢出"
+    },
+    {
+      "file": "native/codec.c",
+      "line": 7,
+      "rule": "CC-002",
+      "severity": "P0",
+      "note": "gets"
+    },
+    {
+      "file": "native/codec.c",
+      "line": 11,
+      "rule": "CC-003",
+      "severity": "P1",
+      "note": "system 注入"
+    },
+    {
+      "file": "web/legacy.php",
+      "line": 3,
+      "rule": "PH-001",
+      "severity": "P0",
+      "note": "eval"
+    },
+    {
+      "file": "web/legacy.php",
+      "line": 4,
+      "rule": "PH-002",
+      "severity": "P1",
+      "note": "shell_exec 拼接"
+    },
+    {
+      "file": "svc/Util.cs",
+      "line": 6,
+      "rule": "CS-001",
+      "severity": "P2",
+      "note": "MD5"
+    },
+    {
+      "file": "svc/Util.cs",
+      "line": 9,
+      "rule": "CS-002",
+      "severity": "P1",
+      "note": "Process.Start 拼接"
+    },
+    {
+      "file": "scripts/job.rb",
+      "line": 3,
+      "rule": "RB-001",
+      "severity": "P0",
+      "note": "eval"
+    },
+    {
+      "file": "scripts/job.rb",
+      "line": 4,
+      "rule": "RB-002",
+      "severity": "P1",
+      "note": "system 插值"
+    },
+    {
+      "file": "svc/Kt.kt",
+      "line": 5,
+      "rule": "KT-001",
+      "severity": "P1",
+      "note": "Runtime.exec"
+    },
+    {
+      "file": "svc/Kt.kt",
+      "line": 8,
+      "rule": "KT-002",
+      "severity": "P2",
+      "note": "MD5"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+# LCR GitHub Action 模板
+# 用法：把 lcr/lcr.py 复制到你的仓库 tools/lcr.py（或从内部制品库拉取），然后引用本 workflow。
+# 说明：
+#   * 确定性审查离线运行；默认不调用任何模型（满足“代码不出网”）。
+#   * 如需 AI 增强：在 self-hosted runner 上配置本地模型后，为 review 命令追加
+#     `--ai --verify`，并预先执行 `python3 tools/lcr.py config set --endpoint http://127.0.0.1:11434/v1 ...`
+#   * 门禁默认 P0 阻断；可用 --fail-on P1 收紧。
+name: lcr-review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write   # publish 回写评审意见需要
+  security-events: write # 可选：上传 SARIF 到 GitHub Code Scanning（不需要可删除）
+
+jobs:
+  lcr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 需要基分支用于 diff 范围
+
+      - name: 运行 LCR 确定性审查
+        run: |
+          python3 tools/lcr.py review \
+            --from "origin/${{ github.base_ref }}" --to HEAD \
+            --format json --out lcr-report.json --no-color || true
+
+      - name: 回写评审意见到 PR
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 tools/lcr.py publish github \
+            --repo "${{ github.repository }}" \
+            --pr "${{ github.event.pull_request.number }}" \
+            --report lcr-report.json
+
+      - name: 生成 SARIF（可选：GitHub Code Scanning）
+        if: always()
+        run: |
+          python3 tools/lcr.py review \
+            --from "origin/${{ github.base_ref }}" --to HEAD \
+            --format sarif --out lcr.sarif --no-color || true
+
+      - name: 上传 SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: lcr.sarif
+
+      - name: 质量门禁（P0 阻断）
+        env:
+          FAIL_ON: "P0"
+        run: |
+          python3 - <<'EOF'
+          import json, os, sys
+          rep = json.load(open("lcr-report.json"))
+          fail_on = os.environ.get("FAIL_ON", "P0")
+          order = ["P0", "P1", "P2", "P3"]
+          thr = order.index(fail_on)
+          bad = [f for f in rep["findings"] if order.index(f["severity"]) <= thr]
+          print(f"verdict={rep['summary']['verdict']} findings={len(rep['findings'])} blocking={len(bad)}")
+          sys.exit(1 if bad else 0)
+          EOF
