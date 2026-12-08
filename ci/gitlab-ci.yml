@@ -1,32 +1,86 @@
 # LCR GitLab CI 模板
-# 用法：把 lcr/lcr.py 放入仓库 tools/lcr.py；在 CI/CD 变量里配置 GITLAB_TOKEN
-#      （Project Access Token，scope: api），然后 include 本文件。
-# 说明：回写目标为自托管 GitLab（$CI_SERVER_URL），属于内网通道，不违反“代码不出网”。
-lcr_review:
+# 安全约束：
+#   * MR pipeline（含 merged-results）不注入任何写 Token，也不执行评论发布 job。
+#   * 报告校验器与 scanner 来自固定 digest 的可信镜像，源分支无法改写。
+#   * 报告绑定 MR diff base/head SHA 与镜像 digest；仅接受 rc=0/1/2。
+#   * 评论发布必须由受保护默认分支上的独立可信工作流/外部发布器执行；
+#     不能把写 Token 放进由 MR 源分支提供 CI 配置的 pipeline。
+#   * 平台侧必须用受保护 runner/CI 执行策略强制可信 pipeline，并把可信镜像变量
+#     配置为受保护 CI/CD 变量；否则源分支仍可删除或仿冒门禁 job。
+variables:
+  GIT_DEPTH: "0"
+
+.lcr_trusted:
   stage: test
-  image: python:3.12-alpine
-  variables:
-    GIT_DEPTH: "0"          # 需要 diff 基点
-    LCR_FAIL_ON: "P0"
+  image:
+    name: $LCR_TRUSTED_IMAGE
+    entrypoint: [""]
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  before_script:
+    - |
+      python3 -c 'import os,re; image=os.environ["LCR_TRUSTED_IMAGE"]; assert re.search(r"@sha256:[0-9a-f]{64}$", image), "LCR_TRUSTED_IMAGE 必须固定 digest"; assert os.access("/app/lcr.py", os.R_OK) and os.access("/app/ci/validate_report.py", os.R_OK); value=open("/app/.lcr-scanner-sha", encoding="ascii").read().strip(); assert re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", value), "可信镜像缺少有效 LCR_SCANNER_SHA"'
+      git --version
+
+lcr_review:
+  extends: .lcr_trusted
   script:
-    - python3 tools/lcr.py review
-        --from "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" --to HEAD
-        --format json --out lcr-report.json --no-color || true
-    - python3 tools/lcr.py publish gitlab
-        --project-id "$CI_PROJECT_ID" --mr "$CI_MERGE_REQUEST_IID"
-        --host "$CI_SERVER_URL" --report lcr-report.json
-    - python3 - <<'EOF'
-import json, os, sys
-rep = json.load(open("lcr-report.json"))
-order = ["P0", "P1", "P2", "P3"]
-thr = order.index(os.environ.get("LCR_FAIL_ON", "P0"))
-bad = [f for f in rep["findings"] if order.index(f["severity"]) <= thr]
-print(f"verdict={rep['summary']['verdict']} findings={len(rep['findings'])} blocking={len(bad)}")
-sys.exit(1 if bad else 0)
-EOF
+    - |
+      set -eu
+      python3 - <<'PY'
+      import os, re, subprocess
+      branch = os.environ.get("CI_MERGE_REQUEST_TARGET_BRANCH_NAME", "")
+      base = os.environ.get("CI_MERGE_REQUEST_DIFF_BASE_SHA", "")
+      head = os.environ.get("CI_MERGE_REQUEST_SHA", "")
+      if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", branch):
+          raise SystemExit("非法目标分支名")
+      subprocess.run(["git", "check-ref-format", f"refs/heads/{branch}"], check=True)
+      if not all(re.fullmatch(r"[0-9a-f]{40}", value) for value in (base, head)):
+          raise SystemExit("MR base/head SHA 非法")
+      subprocess.run(["git", "rev-parse", "--verify", base + "^{commit}"], check=True)
+      subprocess.run(["git", "rev-parse", "--verify", head + "^{commit}"], check=True)
+      PY
+    - |
+      set -eu
+      scanner_sha="$(tr -d '\r\n' </app/.lcr-scanner-sha)"
+      export LCR_REPORT_BASE_SHA="$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+      export LCR_REPORT_HEAD_SHA="$CI_MERGE_REQUEST_SHA"
+      export LCR_SCANNER_SHA="$scanner_sha"
+      run_review() {
+        format="$1"; out="$2"; rc=0
+        rm -f -- "$out"
+        python3 /app/lcr.py review \
+          --from "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --to "$CI_MERGE_REQUEST_SHA" \
+          --format "$format" --out "$out" --no-color || rc=$?
+        case "$rc" in
+          0|1|2) ;;
+          *) printf 'LCR 运行失败：rc=%s\n' "$rc" >&2; exit "$rc" ;;
+        esac
+      }
+      run_review json lcr-report.json
+      python3 /app/ci/validate_report.py lcr-report.json --require-provenance \
+        --expect-base-sha "$CI_MERGE_REQUEST_DIFF_BASE_SHA" \
+        --expect-head-sha "$CI_MERGE_REQUEST_SHA" \
+        --expect-scanner-sha "$scanner_sha"
+      run_review sarif lcr.sarif
+      python3 /app/ci/validate_report.py lcr-report.json --sarif lcr.sarif --require-provenance \
+        --expect-base-sha "$CI_MERGE_REQUEST_DIFF_BASE_SHA" \
+        --expect-head-sha "$CI_MERGE_REQUEST_SHA" \
+        --expect-scanner-sha "$scanner_sha"
   artifacts:
-    when: always
-    paths: [lcr-report.json]
+    when: on_success
+    paths: [lcr-report.json, lcr.sarif]
     expire_in: 7 days
+
+lcr_gate:
+  extends: .lcr_trusted
+  needs: [lcr_review]
+  dependencies: [lcr_review]
+  script:
+    - |
+      set -eu
+      scanner_sha="$(tr -d '\r\n' </app/.lcr-scanner-sha)"
+      python3 /app/ci/validate_report.py lcr-report.json --gate --require-provenance \
+        --expect-base-sha "$CI_MERGE_REQUEST_DIFF_BASE_SHA" \
+        --expect-head-sha "$CI_MERGE_REQUEST_SHA" \
+        --expect-scanner-sha "$scanner_sha"

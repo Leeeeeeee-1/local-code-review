@@ -1,7 +1,7 @@
 # HANDOFF —— 运维交接手册
 
 > 面向接手 LCR 的工程师/SRE。涵盖：安装升级、日常运维、影子模式 SOP、License 运维、故障排查 FAQ、升级回滚。
-> 产品版本基准：v1.4.0。所有命令假定 `lcr` 已安装（`bash lcr/install.sh`）或使用 `python3 lcr/lcr.py` 等价调用。
+> 产品版本基准：随 CHANGELOG 最新条目（当前 v1.19.4）。所有命令假定 `lcr` 已安装（`bash lcr/install.sh`）或使用 `python3 lcr/lcr.py` 等价调用。
 
 ---
 
@@ -10,11 +10,11 @@
 | 路径 | 内容 |
 |---|---|
 | `lcr/lcr.py` | 单文件产品本体（零依赖核心；可选依赖 tree-sitter/semgrep 外置） |
-| `lcr/rules/semgrep-quick.yaml` | 内置 semgrep 离线规则集（12 条） |
+| `lcr/rules/semgrep-quick.yaml` | 内置 semgrep 离线规则集（24 条） |
 | `lcr/ci/` | GitHub Action / GitLab CI 模板（含 SARIF 上传） |
-| `lcr/scripts/` | eval-ai.sh（模型评测）、shadow.sh（影子模式）、package.sh（打包） |
+| `lcr/scripts/` | eval-ai.sh（模型评测）、shadow.sh（影子模式）、package.sh（打包）、**e2e-test.sh（端到端功能测试，67 断言）** |
 | `lcr/bench/fixture/` | 金标 47 条（10 语言，含提示注入对抗项）+ gold.json |
-| `lcr/tests/test_lcr.py` | 33 例单元测试（零依赖/AST 双解释器全绿） |
+| `lcr/tests/test_lcr.py` | 94 例单元测试（零依赖/AST 双解释器全绿） |
 | `lcr/评测报告.md` | 全部实测数据（模型曲线/引擎交叉验证/性能） |
 | `lcr/开源筛选与集成决策.md` | 引擎选型决策与重启条件 |
 | `lcr/legal/LGPL-compliance-memo.md` | semgrep LGPL 合规备忘（法务签批件） |
@@ -35,6 +35,11 @@ lcr --version && lcr doctor         # 自检（含出网 canary，应显示"出�
 ## 3. 日常运维
 
 | 场景 | 命令 |
+|---|---|
+| 外部 diff 管道 | `lcr review --diff-file /path/to.diff`（stdin 用 `-`） |
+| 采纳率→调优 | `shadow.sh adoption <repo>` → `shadow.sh tune <repo>` → `shadow.sh tune-apply <repo>` |
+| 项目配置校验 | `lcr config check --root <dir>` |
+| 离线看板 | `lcr dashboard --out board.html` |
 |---|---|
 | PR 门禁（CI） | `lcr review --from origin/main --to HEAD --fail-on P0` |
 | 全库审计 | `lcr review --full --format json --out report.json` |
@@ -81,6 +86,21 @@ openssl pkey -in prod-priv.pem -pubout -out pub.pem   # 公钥内嵌 lcr.py（�
 | severity_overrides 未生效 | 规则 ID 拼写/大小写不符，或级别非法被校验拒绝 | `lcr config check --root .` 预检；tune-overrides.json 直接粘入 |
 | 看板/审计为空 | 数据在 LCR_HOME（默认 ~/.lcr/audit.jsonl） | 确认 LCR_HOME 环境变量一致；`lcr audit --tail 5` |
 | 审计日志过大 | >10MB 自动轮转保留 audit.jsonl.1/.2 | 无需处理；合规导出取当前文件 |
+| serve Token 遗忘 | serve 启动时打印到 stdout | nohup 输出重定向到日志文件保存 |
+| serve 报告 404 | 任务未完成或 --out 未指定 | 等任务 done 后再拉取；确认 --out 参数 |
+| 32B 加载后推理极慢/超时 | ≤24GB 内存混合卸载解码瓶颈（21%CPU/79%GPU 实测） | 评审模型用 7B；32B 需专用 GPU 服务器 |
+| 升级 v1.17 后旧基线的密钥条目失效 | v1.17 起 secret 类 evidence 掩码 → 指纹变化 | 对历史仓库重跑一次 `--full --update-baseline`（合并语义不会丢其他条目） |
+| `--update-baseline` 想清掉已修复的旧指纹 | v1.17 起基线为合并台账（只增不减） | 手工编辑 .lcr-baseline.json 删除指纹（JSON 数组，一行一条哈希） |
+| serve 限流把正常用户拒了 | 限流含认证失败请求（防 token 暴力枚举），按来源 IP 计 | 调高 `--rate-limit`；确认无共享 IP 场景 |
+| webhook（slack/dingtalk）被拦 | v1.17 起 webhook 默认仅私网（与 OTel 一致） | 加 `--allow-public-webhook` 显式开关 |
+| AI 调用不走 http_proxy 了 | v1.18 起 AI 端点 IP 钉扎（防 DNS rebinding），钉扎路径不含代理 handler | 内网端点本就不该走代理；确需代理改用 `--allow-public-endpoint` 并自担出网风险 |
+| 升级 v1.19 后 .lcr.json 不生效 | v1.19 起被审仓库的项目配置默认不信任（CI 中 PR 作者可控，防 exclude **/severity 降级自我豁免） | 自用仓库加 `--trust-project-config`（shadow.sh 已内置）；CLI 显式参数始终优先 |
+| Docker 容器起不来（Permission denied /app） | 旧版 `chmod -R 444 /app` 把目录遍历位清掉 + 镜像缺 git | v1.19 已修（目录 755/文件 444 + 装 git + 健康检查校验 git）；重新构建镜像 |
+| AI 端点用域名且多解析地址 | v1.18 起校验与连接共用一次解析，连接失败在全部已验私网 IP 内故障转移 | 无需处理；日志 note 显示钉扎 IP 列表 |
+| `--changed-files` 有文件未审 | 该文件 tracked 且相对 HEAD 无差异（清单是"变更后"名单，diff 为空正常） | 看 notes 计数行；确需全文件审改用 `--full` |
+| `--changed-files` 报"清单文件不存在" | 清单里的文件已被删除且未跟踪（CI 列了 rename 前路径） | 属跳过留痕，不阻断；核对 CI 侧清单生成命令 |
+| 自扫想覆盖当前工作区而非已提交树 | `--full` 只扫已提交树（git diff 空树 vs HEAD） | 合成 diff：`git diff <空树哈希>` + 未跟踪文件逐个 `git diff --no-index /dev/null <f>` → `--diff-file` |
+| 自扫发现规则定义字符串 | 规则 pattern 字符串触发自身规则 | `.lcr.json` 排除规则定义文件；或 `--update-baseline` 抑制 |
 | license activate 签名失败 | 签发未用 canonical JSON | 按 README 商用化章节的签发脚本（兼容 4 种形式，推荐 canonical） |
 | semgrep 配置被整份拒绝 | YAML 值含冒号未加引号（如 `pattern: "InsecureSkipVerify: true"`） | 给含冒号的 pattern 加引号 |
 | gitleaks 结果 0 | 默认允许清单豁免（如 AWS 文档示例 Key） | 属引擎行为；换真实凭据验证 |

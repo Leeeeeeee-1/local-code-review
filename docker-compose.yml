@@ -1,0 +1,36 @@
+services:
+  lcr:
+    build: .
+    container_name: lcr
+    # 默认仅本机访问；公网部署须显式设置 LCR_BIND_ADDRESS=0.0.0.0，并配置防火墙/TLS。
+    ports:
+      - "${LCR_BIND_ADDRESS:-127.0.0.1}:${LCR_PORT:-8899}:8899"
+    volumes:
+      - lcr-data:/home/lcr/.lcr
+      - /path/to/repos:/repos:ro
+    environment:
+      - LCR_HOME=/home/lcr/.lcr
+      - LCR_SERVE_TOKEN=${LCR_TOKEN:?LCR_TOKEN 必填（勿用弱默认值）}
+      - PYTHONUNBUFFERED=1
+    # 容器内监听 0.0.0.0；默认仅发布到宿主回环，跨主机部署必须由 TLS 反向代理终止。
+    command: serve --port 8899 --host 0.0.0.0 --allow-insecure-http --allow-repos /repos
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    pids_limit: 128
+    cpus: 1.0
+    mem_limit: 512m
+    restart: unless-stopped
+    healthcheck:
+      # 离线健康检查：不执行 doctor 的外网 canary。
+      test: ["CMD", "python3", "/app/lcr.py", "--version"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  lcr-data:

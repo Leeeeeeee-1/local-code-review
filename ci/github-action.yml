@@ -1,69 +1,142 @@
-# LCR GitHub Action 模板
-# 用法：把 lcr/lcr.py 复制到你的仓库 tools/lcr.py（或从内部制品库拉取），然后引用本 workflow。
-# 说明：
-#   * 确定性审查离线运行；默认不调用任何模型（满足“代码不出网”）。
-#   * 如需 AI 增强：在 self-hosted runner 上配置本地模型后，为 review 命令追加
-#     `--ai --verify`，并预先执行 `python3 tools/lcr.py config set --endpoint http://127.0.0.1:11434/v1 ...`
-#   * 门禁默认 P0 阻断；可用 --fail-on P1 收紧。
+# LCR GitHub Action 模板（复制到 .github/workflows/lcr-review.yml）
+# 安全约束：
+#   * 本工作流只做无凭证 review/gate；发布由默认分支的 github-publish.yml 独立执行。
+#   * 可信 scanner 来自 vars.LCR_TRUSTED_REPOSITORY + vars.LCR_TRUSTED_REF；
+#     两者未配置即失败；LCR_TRUSTED_REF 必须固定为完整提交 SHA。
+#   * review 仅接受 rc=0/1/2（PASS/WARN/BLOCK），其他 rc、缺失或非法报告均失败。
+#   * 报告绑定 PR base/head SHA 与可信 scanner SHA；validator 始终来自可信 checkout。
+#   * 公开仓库可匿名 checkout；私有仓库需由 runner 提供独立的只读凭据。
+#   * 平台侧必须在规则集/分支保护中要求受保护默认分支的可信门禁工作流，
+#     并限制 PR 修改/仿冒该工作流；单凭本模板无法阻止源分支删除或重命名检查。
 name: lcr-review
 
 on:
   pull_request:
     types: [opened, synchronize, reopened]
 
-permissions:
-  contents: read
-  pull-requests: write   # publish 回写评审意见需要
-  security-events: write # 可选：上传 SARIF 到 GitHub Code Scanning（不需要可删除）
+permissions: {}
 
 jobs:
-  lcr:
+  review:
+    name: Review (no token)
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0   # 需要基分支用于 diff 范围
-
-      - name: 运行 LCR 确定性审查
-        run: |
-          python3 tools/lcr.py review \
-            --from "origin/${{ github.base_ref }}" --to HEAD \
-            --format json --out lcr-report.json --no-color || true
-
-      - name: 回写评审意见到 PR
-        if: always()
+      - name: 校验可信来源与 PR SHA
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LCR_TRUSTED_REPOSITORY: ${{ vars.LCR_TRUSTED_REPOSITORY }}
+          LCR_TRUSTED_REF: ${{ vars.LCR_TRUSTED_REF }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          python3 tools/lcr.py publish github \
-            --repo "${{ github.repository }}" \
-            --pr "${{ github.event.pull_request.number }}" \
-            --report lcr-report.json
+          set -euo pipefail
+          : "${LCR_TRUSTED_REPOSITORY:?请配置 vars.LCR_TRUSTED_REPOSITORY}"
+          : "${LCR_TRUSTED_REF:?请配置 vars.LCR_TRUSTED_REF}"
+          [[ "$LCR_TRUSTED_REF" =~ ^[0-9a-fA-F]{40}$ ]]
+          [[ "$BASE_SHA" =~ ^[0-9a-fA-F]{40}$ ]]
+          [[ "$HEAD_SHA" =~ ^[0-9a-fA-F]{40}$ ]]
 
-      - name: 生成 SARIF（可选：GitHub Code Scanning）
-        if: always()
-        run: |
-          python3 tools/lcr.py review \
-            --from "origin/${{ github.base_ref }}" --to HEAD \
-            --format sarif --out lcr.sarif --no-color || true
-
-      - name: 上传 SARIF
-        if: always()
-        uses: github/codeql-action/upload-sarif@v3
+      - name: 检出 PR 工作树（无凭证）
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          sarif_file: lcr.sarif
+          fetch-depth: 0
+          persist-credentials: false
+          token: ""
 
-      - name: 质量门禁（P0 阻断）
+      - name: 检出可信 LCR scanner（无凭证）
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ vars.LCR_TRUSTED_REPOSITORY }}
+          ref: ${{ vars.LCR_TRUSTED_REF }}
+          path: .lcr-trusted
+          persist-credentials: false
+          token: ""
+
+      - name: 确认 PR 提交与可信 scanner
         env:
-          FAIL_ON: "P0"
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TRUSTED_REF: ${{ vars.LCR_TRUSTED_REF }}
         run: |
-          python3 - <<'EOF'
-          import json, os, sys
-          rep = json.load(open("lcr-report.json"))
-          fail_on = os.environ.get("FAIL_ON", "P0")
-          order = ["P0", "P1", "P2", "P3"]
-          thr = order.index(fail_on)
-          bad = [f for f in rep["findings"] if order.index(f["severity"]) <= thr]
-          print(f"verdict={rep['summary']['verdict']} findings={len(rep['findings'])} blocking={len(bad)}")
-          sys.exit(1 if bad else 0)
-          EOF
+          set -euo pipefail
+          test "$(git -C "$GITHUB_WORKSPACE/.lcr-trusted" rev-parse HEAD)" = "$TRUSTED_REF"
+          test -r "$GITHUB_WORKSPACE/.lcr-trusted/lcr.py"
+          test -r "$GITHUB_WORKSPACE/.lcr-trusted/ci/validate_report.py"
+          git rev-parse --verify "$BASE_SHA^{commit}" >/dev/null
+          git rev-parse --verify "$HEAD_SHA^{commit}" >/dev/null
+
+      - name: 运行 LCR 并校验报告
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TRUSTED_REF: ${{ vars.LCR_TRUSTED_REF }}
+        run: |
+          set -euo pipefail
+          export LCR_REPORT_BASE_SHA="$BASE_SHA"
+          export LCR_REPORT_HEAD_SHA="$HEAD_SHA"
+          export LCR_SCANNER_SHA="$TRUSTED_REF"
+          validate() {
+            python3 "$GITHUB_WORKSPACE/.lcr-trusted/ci/validate_report.py" \
+              lcr-report.json --require-provenance \
+              --expect-base-sha "$BASE_SHA" --expect-head-sha "$HEAD_SHA" \
+              --expect-scanner-sha "$TRUSTED_REF" "$@"
+          }
+          run_review() {
+            local format="$1" out="$2" rc
+            rm -f -- "$out"
+            set +e
+            python3 "$GITHUB_WORKSPACE/.lcr-trusted/lcr.py" review \
+              --from "$BASE_SHA" --to "$HEAD_SHA" \
+              --format "$format" --out "$out" --no-color
+            rc=$?
+            set -e
+            case "$rc" in
+              0|1|2) ;;
+              *) printf 'LCR 运行失败：rc=%s\n' "$rc" >&2; exit "$rc" ;;
+            esac
+          }
+          run_review json lcr-report.json
+          validate
+          run_review sarif lcr.sarif
+          validate --sarif lcr.sarif
+
+      - name: 上传已验证报告
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lcr-review
+          path: |
+            lcr-report.json
+            lcr.sarif
+          if-no-files-found: error
+          retention-days: 7
+
+  gate:
+    name: Quality gate
+    needs: review
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: 检出可信报告校验器
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ vars.LCR_TRUSTED_REPOSITORY }}
+          ref: ${{ vars.LCR_TRUSTED_REF }}
+          path: .lcr-trusted
+          persist-credentials: false
+          token: ""
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: lcr-review
+          path: artifacts
+
+      - name: BLOCK 阻断
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TRUSTED_REF: ${{ vars.LCR_TRUSTED_REF }}
+        run: |
+          python3 "$GITHUB_WORKSPACE/.lcr-trusted/ci/validate_report.py" \
+            artifacts/lcr-report.json --gate --require-provenance \
+            --expect-base-sha "$BASE_SHA" --expect-head-sha "$HEAD_SHA" \
+            --expect-scanner-sha "$TRUSTED_REF"

@@ -1,4 +1,26 @@
 .lcr-baseline.json
 .lcr-shadow/
 __pycache__/
-*.pyc
+*.py[cod]
+.env
+.env.*
+!.env.example
+lcr-report.json
+lcr.sarif
+review.html
+review.csv
+review.md
+lcr-review.md
+secrets.json
+private.pem
+server.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+dist/
+*.log
+
+# 内部 QA 文档（含本机路径与测试 token，不随开源仓库发布）
+功能测试表.md
+gui-test-screenshots/

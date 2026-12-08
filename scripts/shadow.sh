@@ -11,12 +11,16 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 MODE="${1:-}"; REPO="${2:-}"
 [ -n "$MODE" ] && [ -n "$REPO" ] || { grep '^#' "$0" | head -8; exit 1; }
-[ -d "$REPO/.git" ] || { echo "错误：$REPO 不是 git 仓库"; exit 1; }
+# git worktree/submodule 的 .git 是文件而非目录：按工作树判定
+git -C "$REPO" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+  || { echo "错误：$REPO 不是 git 工作树"; exit 1; }
 SHADOW="$REPO/.lcr-shadow"; mkdir -p "$SHADOW"
 LCR_PY="${LCR_PY:-python3}"
 
 run_review() {  # $1=额外参数
-  (cd "$REPO" && $LCR_PY "$HERE/lcr.py" review "$@" --format json --no-color)
+  # --trust-project-config：影子模式对本机自用仓库，tune-apply 写入的
+  # severity_overrides 需要项目配置生效（v1.19 起默认不信任被审仓库配置）
+  (cd "$REPO" && $LCR_PY "$HERE/lcr.py" review "$@" --trust-project-config --format json --no-color)
 }
 
 case "$MODE" in
@@ -48,6 +52,8 @@ row = {"week": sys.argv[3], "ts": rep.get("generated_at"),
        "P0": rep["summary"]["counts"]["P0"], "P1": rep["summary"]["counts"]["P1"],
        "P2": rep["summary"]["counts"]["P2"], "P3": rep["summary"]["counts"]["P3"]}
 open(sys.argv[2], "a", encoding="utf-8").write(json.dumps(row, ensure_ascii=False) + "\n")
+import shutil
+shutil.copyfile(sys.argv[1], sys.argv[2].replace("summary.jsonl", "week-latest.json"))
 print("本周新增（基线外）：", json.dumps(row, ensure_ascii=False))
 print("→ 请人工标注每条发现的采纳/误报（写入 .lcr-shadow/adoption.csv：week,file,line,rule,decision）")
 EOF
@@ -155,7 +161,7 @@ for rule, s in sorted(stats.items(), key=lambda kv: -(kv[1]["accepted"] + kv[1][
     print(f"| {rule} | {a} | {fp} | {rate} |")
 if total_a + total_f:
     print(f"\n**整体采纳率：{total_a/(total_a+total_f):.0%}**（{total_a}/{total_a+total_f}）")
-    low = [k for k, s in stats.items() if s["accepted"] and s["accepted"] < s["false_positive"]]
+    low = [k for k, s in stats.items() if s["accepted"] < s["false_positive"]]   # 0 采纳/N 误报也入队
     if low:
         print("\n→ 误报占优规则（进入调优队列）：", ", ".join(sorted(low)))
 else:

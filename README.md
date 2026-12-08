@@ -5,7 +5,7 @@
 零依赖（仅 Python 3.8+ 标准库）、**默认不出网**的本地代码审查 CLI。
 确定性规则层保障"落地"，本地大模型层可选增强"效果"（含两阶段对抗式复核）。
 
-**当前版本 v1.7.0** · [评测报告](评测报告.md)：fixture 金标 F1=1.000（34/34，含提示注入对抗项）；requests/chi/slugify 全库扫描零 P0 误报；3000 文件全库扫描 2.7 秒；**真实模型实测：7B 独立复现 34/34 金标且 AI 误报 0**（1.5B 不可用，评审模型下限 7B 级）；gitleaks 引擎归一化与内置规则在 requests 上 100% 同位。
+**当前版本 v1.21.4** · [评测报告](评测报告.md)（[EN](评测报告-en.md)）：fixture 金标 **47/47，F1=1.000**（10 语言，含提示注入对抗项）；8 个真实开源仓库跨语言实测；3000 文件全库扫描 2.7 秒；**真实模型实测：7B 独立复现 34/34 金标且 AI 误报 0**（1.5B 不可用，评审模型下限 7B 级，≤24GB 设备 32B 不可用）；gitleaks/semgrep 引擎归一化，requests 上与内置规则 100% 同位；**全量代码审查闭环**（外部审计四轮共 130+ 条发现全部处置：信任边界/越权读取/diff 解析/规则精度/部署工件，AI 端点 IP 钉扎）。
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -13,7 +13,7 @@
 │                                                              │
 │  ① 确定性层（始终执行，无网络）                                │
 │     git diff 解析 → 文件分类/过滤 → 密钥扫描(10 模式)          │
-│     → 危险模式规则(31 条) → 测试路径降级 → 风险评分             │
+│     → 危险模式规则(45 条) → 测试路径降级 → 风险评分             │
 │     → text / json / markdown + CI 退出码（--fail-on 门禁）     │
 │                                                              │
 │  ② AI 层（可选，--ai 开启）                                    │
@@ -37,6 +37,8 @@ python3 lcr/lcr.py review                     # 审查全部本地改动
 python3 lcr/lcr.py review --from main --to feature/x
 python3 lcr/lcr.py review --commit abc1234
 python3 lcr/lcr.py review --full              # 全库扫描（与空树比较）
+git diff --name-only main...HEAD > changed.txt   # CI 变更清单对接
+python3 lcr/lcr.py review --changed-files changed.txt
 python3 lcr/lcr.py review --staged --fail-on P1   # 收紧门禁
 
 # 方式二：安装为命令
@@ -90,8 +92,10 @@ bash lcr/scripts/eval-ai.sh -e http://127.0.0.1:11434/v1 -m qwen2.5-coder-1.5b
 ## 结果回写（Git 平台评论通道）
 
 ```bash
-# 先产出 JSON 报告，再回写
-python3 lcr/lcr.py review --from main --to HEAD --format json --out report.json --no-color || true
+# 先产出 JSON 报告；仅 PASS/WARN/BLOCK（rc=0/1/2）允许继续发布
+rc=0
+python3 lcr/lcr.py review --from main --to HEAD --format json --out report.json --no-color || rc=$?
+[ "$rc" -le 2 ] || exit "$rc"
 
 # GitHub：PR review + 行内评论（行号不在 diff 内自动降级为汇总评论）
 python3 lcr/lcr.py publish github --repo OWNER/REPO --pr 42 --report report.json
@@ -106,25 +110,26 @@ Token 从 `--token` 或环境变量 `GITHUB_TOKEN` / `GITLAB_TOKEN` 读取。
 
 ## CI 集成
 
-现成模板见 [`ci/github-action.yml`](ci/github-action.yml) 与 [`ci/gitlab-ci.yml`](ci/gitlab-ci.yml)：
-review（确定性）→ publish（回写）→ 质量门禁（`--fail-on` 语义在模板中用 jq/python 判断）。
+现成模板见 [`ci/github-action.yml`](ci/github-action.yml)、[`ci/github-publish.yml`](ci/github-publish.yml) 与 [`ci/gitlab-ci.yml`](ci/gitlab-ci.yml)。GitHub 的 review/gate 无写凭据，默认分支的独立 `workflow_run` 发布器会按精确 PR head SHA 重跑可信 scanner；GitLab MR pipeline 不持有写 Token，评论发布交给受保护默认分支的独立可信流程。报告必须绑定 base/head/scanner 溯源，SARIF 与 JSON 逐条对应。
 AI 层在 CI 中默认关闭；如需开启，使用 self-hosted runner + 本地模型。
+
+模板不能替代平台强制：GitHub 需在规则集中要求受保护默认分支的可信门禁工作流；GitLab 需用受保护 runner/CI 执行策略强制可信 pipeline，并将可信镜像变量设为受保护变量。否则 PR/MR 源分支仍可能删除或仿冒检查。
 
 ## 命令参考
 
 | 命令 | 说明 |
 |---|---|
-| `review [--staged\|--workspace\|--full\|--from A --to B\|--commit SHA]` | 五种审查范围 |
+| `review [--staged\|--workspace\|--full\|--from A --to B\|--commit SHA\|--changed-files FILE]` | 六种审查范围 |
 | `review --format text\|json\|markdown --out FILE` | 输出格式/落盘 |
 | `review --ai [--verify] [--ai-runs N]` | AI 增强 / 两阶段复核；`--ai-runs N` 多轮取并集提升覆盖 |
 | `review --format sarif` | SARIF 2.1.0 输出（GitHub Code Scanning 直接消费，含稳定指纹） |
 | `review --fail-on P0\|P1\|P2\|P3` | 门禁阈值（默认 P0） |
-| `review --gitleaks [PATH]` | 调用本地 gitleaks 引擎（auto=PATH 查找；完全离线，内置 160+ 密钥规则），同位去重后并入 |
+| `review --gitleaks [PATH]` | 调用本地 gitleaks（隔离目标配置，使用受信规则；auto=PATH 查找） |
 | `review --semgrep-json FILE` | 合并已有 semgrep JSON 报告（ERROR→P1 / WARNING→P2 / INFO→P3，同位去重） |
 | `review --ledger FILE [--ai]` | 覆盖账本：对比上次扫描的文件 blob；配合 `--ai` 时**优先送审变更文件** |
 | `review --baseline FILE` / `--update-baseline` | 基线抑制：历史已确认发现不再重复告警（指纹=file+rule+证据哈希，行号漂移不影响） |
 | `publish github\|gitlab ...` | 回写评审结果：GitHub PR 行内评论；GitLab MR 行内定位（自动取 diff_refs，失败降级汇总） |
-| `bench --fixture DIR [--ai [--verify]] [--out FILE]` | 金标自评测（P/R/F1）；`--ai` 叠加增量评测（新覆盖金标/重复/AI 误报/联合 Recall） |
+| `bench --fixture DIR [--strict] [--ai [--verify]] [--out FILE]` | 金标自评测；`--strict` 在漏报/误报或 F1<0.95 时返回 1 |
 | `config show / set / --clear` | AI 端点配置（`~/.lcr/config.json`，权限 600） |
 | `rules [--format json]` | 查看内置规则 |
 | `doctor [--ai]` | 环境/网络/模型自检 |
@@ -136,7 +141,7 @@ AI 层在 CI 中默认关闭；如需开启，使用 self-hosted runner + 本地
 
 **密钥扫描（10 模式）**：AWS Key/Secret、GitHub Token、GitLab PAT、Slack Token、PEM 私钥、JWT、Google API Key、Telegram Bot Token、高熵赋值（熵 ≥3.2 + 占位符过滤 + 下划线前缀识别）。被删除行中的密钥降级为 P1 并提示"已进入 git 历史，需轮换"。
 
-**危险模式规则（31 条）**：Python（eval/exec/pickle/shell=True/os.system/verify=False/debug=True/弱哈希/裸 except/非加密随机/可变默认参数/SQL 拼接/调试 print）、JS/TS（eval/new Function/innerHTML/dangerouslySetInnerHTML/child_process/TLS 关闭）、Go（InsecureSkipVerify/crypto-md5/template.HTML/命令拼接）、Java（Runtime.exec/弱哈希/信任所有证书）、Shell（eval）、通用（noqa 压制/type:ignore）。
+**危险模式规则（45 条）**：Python（eval/exec/pickle/shell=True/os.system/verify=False/debug=True/弱哈希/裸 except/非加密随机/可变默认参数/SQL 拼接/调试 print）、JS/TS（eval/new Function/innerHTML/dangerouslySetInnerHTML/child_process/TLS 关闭）、Go（InsecureSkipVerify/crypto-md5/template.HTML/命令拼接）、Java（Runtime.exec/弱哈希/信任所有证书）、Shell（eval）、通用（noqa 压制/type:ignore）。
 
 **降噪机制**：锁文件/二进制/生成物/目录过滤；测试文件跳过调试类规则、P0 自动降级 P2（附注）；`usedforsecurity=False`、`pickle.dumps` 回环豁免；每规则每文件数量上限。
 
@@ -172,7 +177,7 @@ AI 层在 CI 中默认关闭；如需开启，使用 self-hosted runner + 本地
 - [x] 注入对抗 fixture（确定性层对提示注入免疫，金标 34/34）
 - [x] 真实本地模型评测（Ollama + Qwen2.5-Coder 7B：34/34 零误报；1.5B 不可用）
 - [x] gitleaks 引擎归一化（离线）+ requests 交叉验证 100% 同位
-- [x] semgrep 本地引擎运行（--semgrep-config，内置离线规则集 12 条）
+- [x] semgrep 本地引擎运行（--semgrep-config，内置离线规则集 24 条）
 - [x] tree-sitter AST 精准层（PY-012/PY-006，可选依赖自动回退）
 - [x] 14B 模型对比（三模型曲线：1.5B/7B/14B）
 - [x] --ai-runs 多轮并集（14B 两轮实验：并集无增益，漏报为系统性）
@@ -186,7 +191,7 @@ AI 层在 CI 中默认关闭；如需开启，使用 self-hosted runner + 本地
 | 能力 | 说明 |
 |---|---|
 | **离线 License** | RSA-2048 签名（openssl 验证，完全不出网）；`lcr license activate/status/clear`；过期/篡改/缺失分级处理；无 license = **评估模式**（功能完整，报告中明确标注） |
-| **项目级配置** | 仓库根目录 `.lcr.json`：`fail_on` / `exclude`（fnmatch 通配）/ `gitleaks` / `semgrep_config` / `verify` / `ai_runs`；**CLI 显式参数优先** |
+| **项目级配置** | 仓库根目录 `.lcr.json`：`fail_on` / `exclude`（fnmatch 通配）/ `gitleaks` / `semgrep_config` / `verify` / `ai_runs`；**CLI 显式参数优先**；**v1.19 起默认不信任被审仓库的配置**（CI 中 PR 作者可控）——自用仓库加 `--trust-project-config` 启用 |
 | **审计日志** | JSONL 元数据（时间/模式/结论/分级/规则版本/license 状态），**不含代码内容**，对齐安全方案日志脱敏要求；`lcr audit` 查看——合规证据链 |
 | **法务文件** | [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)（第三方许可披露）、[LICENSE-CHOICE.md](LICENSE-CHOICE.md)（Open-Core vs 纯商业决策）、[CHANGELOG.md](CHANGELOG.md) |
 | **免责声明** | LCR 输出为辅助评审意见，不构成安全审计/合规证明 |

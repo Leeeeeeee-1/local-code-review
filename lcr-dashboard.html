@@ -1,68 +1,78 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LCR 看板（离线）</title><style>
-body{font-family:-apple-system,'PingFang SC',sans-serif;margin:24px;color:#1a1a2e}
-h1{font-size:20px} .cards{display:flex;gap:12px;margin:16px 0}
-.card{border:1px solid #ddd;border-radius:8px;padding:12px 18px;min-width:120px}
-.card b{font-size:24px} table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{border:1px solid #e3e3e3;padding:6px 8px;text-align:left}
-.v-BLOCK{color:#c0392b;font-weight:700} .v-WARN{color:#d68910} .v-PASS{color:#1e8449}
-.bar-row{display:flex;align-items:center;margin:3px 0} .lbl{width:210px;font-size:12px;color:#666}
-.bar{background:#2c5fa8;color:#fff;padding:2px 6px;border-radius:4px;font-size:12px}
-.v-BLOCK.bar{background:#c0392b} .v-WARN.bar{background:#d68910} .v-PASS.bar{background:#1e8449}
-.chip{background:#eef;border-radius:10px;padding:2px 8px;margin-right:6px;font-size:12px}
-.note{color:#888;font-size:12px;margin-top:18px}
-</style></head><body>
-<h1>LCR 看板 <small style="font-size:12px;color:#888">离线生成 · 数据源 audit.jsonl · 1.8.0</small></h1>
-<div class="cards">
-<div class="card">评审总数<br><b>66</b></div>
-<div class="card">PASS<br><b>14</b></div>
-<div class="card">WARN<br><b>8</b></div>
-<div class="card">BLOCK<br><b>44</b></div>
-<div class="card">License<br><b style="font-size:14px">评估模式（未激活）</b></div>
+:root{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--panel2:#1c2129;--border:#30363d;
+--text:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--red:#f85149;--orange:#db6d28;
+--yellow:#d4a72c;--green:#3fb950;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+font:14px/1.5 -apple-system,'PingFang SC','Segoe UI',sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:24px}
+h1{font-size:18px;display:flex;align-items:center;gap:10px}
+h1 .sub{color:var(--muted);font-size:12px;font-weight:400}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);
+margin:26px 0 10px;display:flex;align-items:center;gap:10px}
+h2::after{content:"";flex:1;height:1px;background:var(--border)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:14px 0}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px 16px}
+.card .n{font:600 26px var(--mono)} .card .l{color:var(--muted);font-size:11px;margin-top:2px;letter-spacing:1px}
+.c-block .n{color:var(--red)} .c-warn .n{color:var(--yellow)} .c-pass .n{color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:13px;background:var(--panel);
+border:1px solid var(--border);border-radius:8px;overflow:hidden}
+th{background:var(--panel2);color:var(--muted);text-align:left;font-weight:600;padding:8px 12px}
+td{padding:7px 12px;border-top:1px solid var(--border)}
+tbody tr:hover{background:var(--panel2)}
+.pill{display:inline-block;border-radius:99px;padding:1px 9px;font-size:11px;font-weight:600}
+.p-BLOCK{background:rgba(248,81,73,.15);color:var(--red)} .p-WARN{background:rgba(212,167,44,.15);color:var(--yellow)}
+.p-PASS{background:rgba(63,185,80,.15);color:var(--green)}
+.bar-row{display:flex;align-items:center;gap:10px;margin:4px 0;font-size:12px}
+.lbl{width:230px;color:var(--muted);font-family:var(--mono)}
+.bar{background:var(--accent);color:#0d1117;padding:2px 8px;border-radius:4px;font-weight:600;font-family:var(--mono)}
+.b-BLOCK{background:var(--red)} .b-WARN{background:var(--yellow)} .b-PASS{background:var(--green)}
+.chip{display:inline-block;background:var(--panel2);border:1px solid var(--border);
+border-radius:99px;padding:2px 10px;margin:0 6px 6px 0;font-size:12px;font-family:var(--mono)}
+.mono{font-family:var(--mono);font-size:12px}
+.note{color:var(--muted);font-size:11px;margin-top:24px;text-align:center}
+.licbadge{font-size:11px;border:1px solid var(--border);border-radius:99px;padding:2px 9px;color:var(--muted)}
+</style></head><body><div class="wrap">
+<h1><span style="color:var(--accent)">◈</span> LCR 看板
+<span class="licbadge">评估模式（未激活）</span>
+<span class="sub">离线生成 · 数据源 audit.jsonl · v1.21.4</span></h1>
+<div class="grid">
+<div class="card"><div class="n">12</div><div class="l">REVIEWS</div></div>
+<div class="card c-pass"><div class="n">4</div><div class="l">PASS</div></div>
+<div class="card c-warn"><div class="n">4</div><div class="l">WARN</div></div>
+<div class="card c-block"><div class="n">4</div><div class="l">BLOCK</div></div>
 </div>
-<h3>严重级累计</h3><table><tr><th>P0</th><th>P1</th><th>P2</th><th>P3</th></tr><tr><td>204</td><td>228</td><td>112</td><td>78</td></tr></table>
-<h3>近期评审（最近 20 条）</h3>
-<div class="bars"><div class='bar-row'><span class='lbl'>11-19T00:47 lcr-demo.sbh0eK</span><div class='bar v-BLOCK' style='width:19%'>12</div></div>
-<div class='bar-row'><span class='lbl'>11-19T00:47 lcr-demo.sbh0eK</span><div class='bar v-BLOCK' style='width:19%'>12</div></div>
-<div class='bar-row'><span class='lbl'>11-19T00:58 None</span><div class='bar v-BLOCK' style='width:4%'>2</div></div>
-<div class='bar-row'><span class='lbl'>11-19T00:58 None</span><div class='bar v-BLOCK' style='width:4%'>2</div></div>
-<div class='bar-row'><span class='lbl'>11-19T01:01 lcr-demo.loXa2y</span><div class='bar v-BLOCK' style='width:19%'>12</div></div>
-<div class='bar-row'><span class='lbl'>11-19T01:01 lcr-demo.loXa2y</span><div class='bar v-BLOCK' style='width:19%'>12</div></div>
-<div class='bar-row'><span class='lbl'>11-19T01:01 lcr-demo.QZ8EFk</span><div class='bar v-BLOCK' style='width:19%'>12</div></div>
-<div class='bar-row'><span class='lbl'>11-19T01:01 lcr-demo.QZ8EFk</span><div class='bar v-BLOCK' style='width:19%'>12</div></div>
-<div class='bar-row'><span class='lbl'>11-19T01:09 lcr-demo.QZ8EFk</span><div class='bar v-PASS' style='width:2%'>0</div></div>
-<div class='bar-row'><span class='lbl'>11-19T01:09 demo</span><div class='bar v-BLOCK' style='width:21%'>13</div></div>
-<div class='bar-row'><span class='lbl'>11-19T01:09 mini</span><div class='bar v-WARN' style='width:3%'>1</div></div>
-<div class='bar-row'><span class='lbl'>11-19T01:09 demo</span><div class='bar v-BLOCK' style='width:21%'>13</div></div>
-<div class='bar-row'><span class='lbl'>11-19T01:09 demo</span><div class='bar v-WARN' style='width:3%'>1</div></div>
-<div class='bar-row'><span class='lbl'>11-19T07:44 demo</span><div class='bar v-BLOCK' style='width:22%'>14</div></div>
-<div class='bar-row'><span class='lbl'>11-19T07:44 demo</span><div class='bar v-BLOCK' style='width:22%'>14</div></div>
-<div class='bar-row'><span class='lbl'>11-19T07:44 demo</span><div class='bar v-BLOCK' style='width:22%'>14</div></div>
-<div class='bar-row'><span class='lbl'>11-19T08:27 requests</span><div class='bar v-PASS' style='width:82%'>54</div></div>
-<div class='bar-row'><span class='lbl'>11-19T08:27 requests</span><div class='bar v-PASS' style='width:82%'>54</div></div>
-<div class='bar-row'><span class='lbl'>11-19T08:58 usability-slugify</span><div class='bar v-WARN' style='width:4%'>2</div></div>
-<div class='bar-row'><span class='lbl'>11-19T08:58 usability-slugify</span><div class='bar v-PASS' style='width:4%'>2</div></div></div>
-<h3>明细</h3><table><tr><th>时间</th><th>仓库</th><th>模式</th><th>结论</th><th>发现</th><th>P0</th><th>P1</th><th>P2</th><th>P3</th><th>耗时</th></tr>
-<tr><td>2026-11-19T08:58:23</td><td>usability-slugify</td><td>full</td><td class='v-PASS'>PASS</td><td>2</td><td>0</td><td>0</td><td>2</td><td>0</td><td>0.05s</td></tr>
-<tr><td>2026-11-19T08:58:23</td><td>usability-slugify</td><td>staged</td><td class='v-WARN'>WARN</td><td>2</td><td>0</td><td>2</td><td>0</td><td>0</td><td>0.03s</td></tr>
-<tr><td>2026-11-19T08:27:03</td><td>requests</td><td>full</td><td class='v-PASS'>PASS</td><td>54</td><td>0</td><td>0</td><td>17</td><td>37</td><td>0.88s</td></tr>
-<tr><td>2026-11-19T08:27:02</td><td>requests</td><td>full</td><td class='v-PASS'>PASS</td><td>54</td><td>0</td><td>0</td><td>17</td><td>37</td><td>0.77s</td></tr>
-<tr><td>2026-11-19T07:44:02</td><td>demo</td><td>full</td><td class='v-BLOCK'>BLOCK</td><td>14</td><td>5</td><td>7</td><td>0</td><td>2</td><td>0.03s</td></tr>
-<tr><td>2026-11-19T07:44:02</td><td>demo</td><td>full</td><td class='v-BLOCK'>BLOCK</td><td>14</td><td>5</td><td>7</td><td>0</td><td>2</td><td>0.03s</td></tr>
-<tr><td>2026-11-19T07:44:02</td><td>demo</td><td>full</td><td class='v-BLOCK'>BLOCK</td><td>14</td><td>5</td><td>7</td><td>2</td><td>0</td><td>0.05s</td></tr>
-<tr><td>2026-11-19T01:09:39</td><td>demo</td><td>full</td><td class='v-WARN'>WARN</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0.03s</td></tr>
-<tr><td>2026-11-19T01:09:39</td><td>demo</td><td>full</td><td class='v-BLOCK'>BLOCK</td><td>13</td><td>5</td><td>6</td><td>2</td><td>0</td><td>0.03s</td></tr>
-<tr><td>2026-11-19T01:09:25</td><td>mini</td><td>full</td><td class='v-WARN'>WARN</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0.02s</td></tr>
-<tr><td>2026-11-19T01:09:25</td><td>demo</td><td>full</td><td class='v-BLOCK'>BLOCK</td><td>13</td><td>5</td><td>6</td><td>2</td><td>0</td><td>0.02s</td></tr>
-<tr><td>2026-11-19T01:09:02</td><td>lcr-demo.QZ8EFk</td><td>full</td><td class='v-PASS'>PASS</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.03s</td></tr>
-<tr><td>2026-11-19T01:01:36</td><td>lcr-demo.QZ8EFk</td><td>staged</td><td class='v-BLOCK'>BLOCK</td><td>12</td><td>5</td><td>5</td><td>2</td><td>0</td><td>0.02s</td></tr>
-<tr><td>2026-11-19T01:01:36</td><td>lcr-demo.QZ8EFk</td><td>staged</td><td class='v-BLOCK'>BLOCK</td><td>12</td><td>5</td><td>5</td><td>2</td><td>0</td><td>0.02s</td></tr>
-<tr><td>2026-11-19T01:01:05</td><td>lcr-demo.loXa2y</td><td>staged</td><td class='v-BLOCK'>BLOCK</td><td>12</td><td>5</td><td>5</td><td>2</td><td>0</td><td>0.02s</td></tr>
-<tr><td>2026-11-19T01:01:05</td><td>lcr-demo.loXa2y</td><td>staged</td><td class='v-BLOCK'>BLOCK</td><td>12</td><td>5</td><td>5</td><td>2</td><td>0</td><td>0.02s</td></tr>
-<tr><td>2026-11-19T00:58:23</td><td>None</td><td>diff-file</td><td class='v-BLOCK'>BLOCK</td><td>2</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0.01s</td></tr>
-<tr><td>2026-11-19T00:58:23</td><td>None</td><td>diff-file</td><td class='v-BLOCK'>BLOCK</td><td>2</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0.01s</td></tr>
-<tr><td>2026-11-19T00:47:38</td><td>lcr-demo.sbh0eK</td><td>staged</td><td class='v-BLOCK'>BLOCK</td><td>12</td><td>5</td><td>5</td><td>2</td><td>0</td><td>0.02s</td></tr>
-<tr><td>2026-11-19T00:47:38</td><td>lcr-demo.sbh0eK</td><td>staged</td><td class='v-BLOCK'>BLOCK</td><td>12</td><td>5</td><td>5</td><td>2</td><td>0</td><td>0.02s</td></tr></table>
-<h3>仓库分布</h3><div><span class='chip'>- ×2</span><span class='chip'>a ×4</span><span class='chip'>b ×4</span><span class='chip'>demo ×6</span><span class='chip'>lcr-demo.MVZ1ne ×11</span><span class='chip'>lcr-demo.NBEYHa ×2</span><span class='chip'>lcr-demo.NYeNZn ×2</span><span class='chip'>lcr-demo.PVLW1d ×2</span><span class='chip'>lcr-demo.QZ8EFk ×3</span><span class='chip'>lcr-demo.VcQrBH ×4</span><span class='chip'>lcr-demo.WPhRfZ ×2</span><span class='chip'>lcr-demo.cMeghV ×2</span><span class='chip'>lcr-demo.efSzVB ×2</span><span class='chip'>lcr-demo.gzAEWg ×3</span><span class='chip'>lcr-demo.loXa2y ×2</span><span class='chip'>lcr-demo.qLDm3C ×4</span><span class='chip'>lcr-demo.sbh0eK ×2</span><span class='chip'>lcr-demo.uda73c ×2</span><span class='chip'>lcr-demo.ylJ6zA ×2</span><span class='chip'>mini ×1</span><span class='chip'>requests ×2</span><span class='chip'>usability-slugify ×2</span></div>
-<p class="note">本页由 lcr dashboard 离线生成（无外部资源）。重新生成：lcr dashboard --out 路径.html</p>
-</body></html>
+<h2>严重级累计</h2>
+<table><tr><th>P0</th><th>P1</th><th>P2</th><th>P3</th></tr><tr><td>4</td><td>6</td><td>0</td><td>0</td></tr></table>
+<h2>近期评审（最近 20 条）</h2>
+<div class="bars"><div class='bar-row'><span class='lbl'>12-08T18:59 lcr-bl-tu8n_zri</span><div class='bar b-BLOCK' style='width:42%'>1</div></div>
+<div class='bar-row'><span class='lbl'>12-08T18:59 lcr-bl-tu8n_zri</span><div class='bar b-WARN' style='width:42%'>1</div></div>
+<div class='bar-row'><span class='lbl'>12-08T18:59 lcr-bl-tu8n_zri</span><div class='bar b-PASS' style='width:2%'>0</div></div>
+<div class='bar-row'><span class='lbl'>12-08T18:59 lcr-bl-prw871l1</span><div class='bar b-BLOCK' style='width:42%'>1</div></div>
+<div class='bar-row'><span class='lbl'>12-08T18:59 lcr-bl-prw871l1</span><div class='bar b-WARN' style='width:42%'>1</div></div>
+<div class='bar-row'><span class='lbl'>12-08T18:59 lcr-cf-_c9k0lha</span><div class='bar b-WARN' style='width:82%'>2</div></div>
+<div class='bar-row'><span class='lbl'>12-08T18:59 lcr-cf-_c9k0lha</span><div class='bar b-WARN' style='width:82%'>2</div></div>
+<div class='bar-row'><span class='lbl'>12-08T18:59 lcr-cf-nohead-m9gfckix</span><div class='bar b-BLOCK' style='width:42%'>1</div></div>
+<div class='bar-row'><span class='lbl'>12-08T18:59 lcr-trust-wnho2kpk</span><div class='bar b-BLOCK' style='width:42%'>1</div></div>
+<div class='bar-row'><span class='lbl'>12-08T18:59 lcr-trust-wnho2kpk</span><div class='bar b-PASS' style='width:2%'>0</div></div>
+<div class='bar-row'><span class='lbl'>12-08T18:59 wt</span><div class='bar b-PASS' style='width:2%'>0</div></div>
+<div class='bar-row'><span class='lbl'>12-08T18:59 lcr-outlink-25st66yb</span><div class='bar b-PASS' style='width:2%'>0</div></div></div>
+<h2>明细</h2>
+<table><tr><th>时间</th><th>仓库</th><th>模式</th><th>结论</th><th>发现</th><th>P0</th><th>P1</th><th>P2</th><th>P3</th><th>耗时</th></tr>
+<tr><td>2026-12-08T18:59:31</td><td>lcr-outlink-25st66yb</td><td>full</td><td><span class='p-PASS'>PASS</span></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.06s</td></tr>
+<tr><td>2026-12-08T18:59:31</td><td>wt</td><td>full</td><td><span class='p-PASS'>PASS</span></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.08s</td></tr>
+<tr><td>2026-12-08T18:59:30</td><td>lcr-trust-wnho2kpk</td><td>staged</td><td><span class='p-PASS'>PASS</span></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.08s</td></tr>
+<tr><td>2026-12-08T18:59:30</td><td>lcr-trust-wnho2kpk</td><td>staged</td><td><span class='p-BLOCK'>BLOCK</span></td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0.06s</td></tr>
+<tr><td>2026-12-08T18:59:30</td><td>lcr-cf-nohead-m9gfckix</td><td>changed-files</td><td><span class='p-BLOCK'>BLOCK</span></td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0.04s</td></tr>
+<tr><td>2026-12-08T18:59:29</td><td>lcr-cf-_c9k0lha</td><td>changed-files</td><td><span class='p-WARN'>WARN</span></td><td>2</td><td>0</td><td>2</td><td>0</td><td>0</td><td>0.05s</td></tr>
+<tr><td>2026-12-08T18:59:29</td><td>lcr-cf-_c9k0lha</td><td>changed-files</td><td><span class='p-WARN'>WARN</span></td><td>2</td><td>0</td><td>2</td><td>0</td><td>0</td><td>0.06s</td></tr>
+<tr><td>2026-12-08T18:59:21</td><td>lcr-bl-prw871l1</td><td>full</td><td><span class='p-WARN'>WARN</span></td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0.07s</td></tr>
+<tr><td>2026-12-08T18:59:21</td><td>lcr-bl-prw871l1</td><td>full</td><td><span class='p-BLOCK'>BLOCK</span></td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0.06s</td></tr>
+<tr><td>2026-12-08T18:59:21</td><td>lcr-bl-tu8n_zri</td><td>full</td><td><span class='p-PASS'>PASS</span></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.07s</td></tr>
+<tr><td>2026-12-08T18:59:20</td><td>lcr-bl-tu8n_zri</td><td>full</td><td><span class='p-WARN'>WARN</span></td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0.07s</td></tr>
+<tr><td>2026-12-08T18:59:20</td><td>lcr-bl-tu8n_zri</td><td>full</td><td><span class='p-BLOCK'>BLOCK</span></td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0.06s</td></tr></table>
+<h2>仓库分布</h2><div><span class='chip'>lcr-bl-prw871l1 ×2</span><span class='chip'>lcr-bl-tu8n_zri ×3</span><span class='chip'>lcr-cf-_c9k0lha ×2</span><span class='chip'>lcr-cf-nohead-m9gfckix ×1</span><span class='chip'>lcr-outlink-25st66yb ×1</span><span class='chip'>lcr-trust-wnho2kpk ×2</span><span class='chip'>wt ×1</span></div>
+<p class="note">本页由 lcr dashboard 离线生成（无外部资源，暗色模式自适应）。重新生成：lcr dashboard --out 路径.html</p>
+</div></body></html>

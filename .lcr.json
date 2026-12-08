@@ -1,0 +1,4 @@
+{
+  "fail_on": "P1",
+  "exclude": ["bench/fixture/**", "demo/**", "dist/**"]
+}

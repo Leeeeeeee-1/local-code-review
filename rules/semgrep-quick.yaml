@@ -22,7 +22,10 @@ rules:
     languages: [python]
     message: yaml.load 未指定 SafeLoader
     severity: WARNING
-    pattern: yaml.load(...)
+    patterns:
+      - pattern: yaml.load(...)
+      - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+      - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader, ...)
   - id: lcr-shell-true
     languages: [python]
     message: subprocess shell=True 存在命令注入风险
@@ -32,12 +35,20 @@ rules:
     languages: [python]
     message: 关闭 TLS 证书校验
     severity: ERROR
-    pattern: requests...get(..., verify=False, ...)
+    patterns:
+      - pattern: $RESP.get(..., verify=False, ...)
+      - metavariable-regex:
+          metavariable: $RESP
+          regex: .*request.*
   - id: lcr-requests-verify-off-2
     languages: [python]
     message: 关闭 TLS 证书校验
     severity: ERROR
-    pattern: requests...post(..., verify=False, ...)
+    patterns:
+      - pattern: $RESP.post(..., verify=False, ...)
+      - metavariable-regex:
+          metavariable: $RESP
+          regex: .*request.*
   - id: lcr-js-eval
     languages: [javascript]
     message: eval 动态执行
@@ -47,7 +58,9 @@ rules:
     languages: [javascript]
     message: innerHTML 赋值可能引入 XSS
     severity: WARNING
-    pattern: $EL.innerHTML = $X
+    patterns:
+      - pattern: $EL.innerHTML = $X
+      - pattern-not: $EL.innerHTML = "..."   # 纯字面量（静态清空/赋值）不报
   - id: lcr-go-insecure-skip-verify
     languages: [go]
     message: InsecureSkipVerify 关闭证书校验
@@ -72,7 +85,9 @@ rules:
     languages: [rust]
     message: Command::new 参数使用 format!/拼接构造
     severity: WARNING
-    pattern: Command::new($CMD, ...)
+    pattern-either:
+      - pattern: Command::new(format!(...))
+      - pattern: Command::new($A + $B, ...)
   - id: lcr-c-strcpy
     languages: [c, cpp]
     message: strcpy/strcat 无边界检查，缓冲区溢出风险
@@ -89,7 +104,9 @@ rules:
     languages: [c, cpp]
     message: system() 经 shell 执行，输入拼接存在注入风险
     severity: WARNING
-    pattern: system(...)
+    patterns:
+      - pattern: system(...)
+      - pattern-not: system("...")   # 纯常量命令不报
   - id: lcr-php-eval
     languages: [php]
     message: PHP eval() 执行动态代码
@@ -123,7 +140,9 @@ rules:
     languages: [ruby]
     message: system 命令插值注入
     severity: WARNING
-    pattern: system(...)
+    patterns:
+      - pattern: system(...)
+      - pattern-not: system("...")   # 纯常量命令不报
   - id: lcr-kt-runtime-exec
     languages: [kotlin]
     message: Runtime.exec 执行系统命令
